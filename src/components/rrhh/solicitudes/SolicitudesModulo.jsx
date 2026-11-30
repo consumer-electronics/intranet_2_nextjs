@@ -75,7 +75,7 @@ export default function SolicitudesModulo({ children }) {
             },
             {
                 key: 'incapacidades',
-                label: 'Incapacidades',
+                label: 'Incapacidades / Retiros',
                 icon: <LocalHospitalIcon fontSize="small" />,
                 href: '/rrhh/solicitudes/incapacidades',
             },
@@ -151,9 +151,6 @@ export default function SolicitudesModulo({ children }) {
                 <Box sx={{ px: 3, pt: 3, pb: 0 }}>
                     <Typography variant="h5" component="h1" fontWeight={700}>
                         Solicitudes
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                        Gestión de solicitudes de permisos y vacaciones del personal
                     </Typography>
                 </Box>
 

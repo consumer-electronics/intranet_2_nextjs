@@ -6,7 +6,11 @@ export const runtime = 'nodejs';
 
 const AUTH_BACKEND_URL = `${(process.env.API_NODE || '').replace(/\/+$/, '')}/api/auth`;
 // URL del módulo de incapacidades (destino en el portal)
-const PORTAL_URL = process.env.URL_PORTAL_INCAPACIDADES;
+const INCAPACIDADES_URL = process.env.URL_PORTAL_INCAPACIDADES;
+// URL del módulo de retiros (destino en el portal)
+const RETIRO_URL = 'https://portalfinanciero.appceg.com/gestion_humana/retiros/nuevo/';
+// URL del destino raíz del Portal Financiero
+const PORTAL_HOME_URL = 'https://portalfinanciero.appceg.com/';
 // Secret compartido con el portal — coincide con JWT_SECRET_PORTAL_FINANCIERO en dynamics-node
 const SSO_SECRET = process.env.SSO_SHARED_SECRET;
 
@@ -81,15 +85,32 @@ function signJwtHS256(username, exp) {
  * Respuesta exitosa:
  *   { redirectUrl: string, expiresAt: number }
  */
-export async function POST() {
+export async function POST(request) {
+    const body = await request.json().catch(() => ({}));
+    const destination = body?.destination;
+    const portalUrl = destination === 'retiros'
+        ? RETIRO_URL
+        : destination === 'portal'
+          ? PORTAL_HOME_URL
+          : INCAPACIDADES_URL;
+
     // Validar configuración del servidor
-    if (!PORTAL_URL || !SSO_SECRET) {
-        console.error('[SSO Incapacidades] Variables de entorno no configuradas:', {
-            PORTAL_URL: !!PORTAL_URL,
+    if (!portalUrl || !SSO_SECRET) {
+        console.error('[SSO Portal Financiero] Variables de entorno no configuradas:', {
+            destination,
+            portalUrl: !!portalUrl,
             SSO_SECRET: !!SSO_SECRET,
         });
         return NextResponse.json(
-            { message: 'Portal de incapacidades no configurado' },
+            { message: 'Portal financiero no configurado' },
+            { status: 503 }
+        );
+    }
+
+    if (!process.env.SSO_PORTAL_URL) {
+        console.error('[SSO Portal Financiero] SSO_PORTAL_URL no configurada');
+        return NextResponse.json(
+            { message: 'Portal financiero no configurado' },
             { status: 503 }
         );
     }
@@ -128,11 +149,12 @@ export async function POST() {
     // El portal procesa el token en el endpoint SSO (/sso-login/).
     // Pasamos la URL de incapacidades como parámetro para que el portal redirija allí después de autenticar.
     const ssoBase = process.env.SSO_PORTAL_URL.replace(/\/$/, '');
-    const redirectUrl = `${ssoBase}?token=${ssoToken}&redirect=${encodeURIComponent(PORTAL_URL)}&redirect_to=${encodeURIComponent(PORTAL_URL)}&next=${encodeURIComponent(PORTAL_URL)}`;
+    const redirectUrl = `${ssoBase}?token=${ssoToken}&redirect=${encodeURIComponent(portalUrl)}&redirect_to=${encodeURIComponent(portalUrl)}&next=${encodeURIComponent(portalUrl)}`;
 
     const expiresAt = exp * 1000; // en ms para el contador del cliente
 
     console.log(`[SSO Incapacidades] Token generado para usuario: ${username}`);
+    console.log(`[SSO Incapacidades] Redirigiendo a: ${redirectUrl}`);
 
     return NextResponse.json({
         redirectUrl,

@@ -17,6 +17,50 @@ import PolicyIcon from '@mui/icons-material/PolicyOutlined';
 import ArticleIcon from '@mui/icons-material/ArticleOutlined';
 import InfoIcon from '@mui/icons-material/InfoOutlined';
 
+export const externalApps = [
+  {
+    key: 'dynamics',
+    label: 'Dynamics',
+
+    href: 'https://dynamics.appceg.com/ceg/',
+    logo: '/images/logos/Logo_dynamics.png',
+  },
+  {
+    key: 'portal-bi',
+    label: 'Portal BI',
+
+    href: 'https://portalfinanciero.appceg.com/',
+    logo: '/images/logos/logo_portal.png',
+  },
+  {
+    key: 'glpi',
+    label: 'GLPI',
+    description: 'Mesa de ayuda TI',
+    href: 'https://glpi.appceg.com/',
+
+  },
+  {
+    key: 'sidser',
+    label: 'SIDSER',
+
+    href: 'https://sidser.com:44300/',
+  },
+  {
+    key: 'yeminus',
+    label: 'YEMINUS',
+
+    href: 'http://192.168.1.211/#/login',
+    logo: '/images/logos/logo_yeminus.png',
+  },
+  {
+    key: 'hyundai-tienda',
+    label: 'Tienda Hyundai',
+
+    href: 'https://hyundaielectronics.com.co/',
+    logo: '/images/logos/hyundai_tienda_logo.png',
+  },
+];
+
 /**
  * src/config/menuConfig.js
  *

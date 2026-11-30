@@ -69,7 +69,8 @@ async function getActiveIdentifiers(authToken) {
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        throw new Error(data?.message || 'No se pudieron obtener las identificaciones activas');
+        const upstreamMessage = data?.message || data?.error || `API Node respondió ${response.status}`;
+        throw new Error(`No se pudieron obtener las identificaciones activas: ${upstreamMessage}`);
     }
 
     return data?.data?.identifiers || [];

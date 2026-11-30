@@ -20,30 +20,43 @@ function formatDate(date) {
 }
 
 async function synchronizeDay(inicio, final) {
-    const response = await fetch(`${intranetUrl}/api/cron/biometrico/sincronizar`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'x-cron-secret': cronSecret,
-            Accept: 'application/json',
-        },
-        body: JSON.stringify({ inicio, final }),
-        cache: 'no-store',
-    });
+    let lastError = null;
 
-    const text = await response.text();
-    let data;
-    try {
-        data = JSON.parse(text);
-    } catch {
-        data = { message: text };
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            const response = await fetch(`${intranetUrl}/api/cron/biometrico/sincronizar`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-cron-secret': cronSecret,
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify({ inicio, final }),
+                cache: 'no-store',
+            });
+
+            const text = await response.text();
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch {
+                data = { message: text };
+            }
+
+            if (!response.ok) {
+                throw new Error(`${inicio}: ${response.status} - ${data?.message || text}`);
+            }
+
+            return data?.data || data;
+        } catch (error) {
+            lastError = error;
+            if (attempt < 3) {
+                await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+            }
+        }
     }
 
-    if (!response.ok) {
-        throw new Error(`${inicio}: ${response.status} - ${data?.message || text}`);
-    }
-
-    return data?.data || data;
+    throw lastError;
 }
 
 async function run() {

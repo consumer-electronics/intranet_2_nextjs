@@ -56,24 +56,36 @@ async function getActiveIdentifiers(authToken) {
         throw new Error('Falta API_NODE en la intranet');
     }
 
-    const response = await fetch(`${apiNodeUrl}/api/biometrico/active-identifiers`, {
-        method: 'POST',
-        headers: {
-            Authorization: `Bearer ${authToken}`,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-        },
-        body: '{}',
-        cache: 'no-store',
-    });
+    let lastError = null;
 
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        const upstreamMessage = data?.message || data?.error || `API Node respondió ${response.status}`;
-        throw new Error(`No se pudieron obtener las identificaciones activas: ${upstreamMessage}`);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            const response = await fetch(`${apiNodeUrl}/api/biometrico/active-identifiers`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${authToken}`,
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                },
+                body: '{}',
+                cache: 'no-store',
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(data?.message || data?.error || `API Node respondió ${response.status}`);
+            }
+
+            return data?.data?.identifiers || [];
+        } catch (error) {
+            lastError = error;
+            if (attempt < 3) {
+                await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+            }
+        }
     }
 
-    return data?.data?.identifiers || [];
+    throw new Error(`No se pudieron obtener las identificaciones activas: ${lastError?.message || 'error desconocido'}`);
 }
 
 export async function POST(request) {

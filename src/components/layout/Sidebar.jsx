@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useContext } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -21,11 +21,12 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import PushPinIcon from '@mui/icons-material/PushPin';
 import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
+import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
+import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded';
 
 import { useTheme } from '@mui/material/styles';
 
-import { menuItems } from '@/config/menuConfig';
-import { useContext } from 'react';
+import { menuItems, externalApps } from '@/config/menuConfig';
 import { AppPermissionsContext } from '@/providers/AppPermissionsProvider';
 
 /**
@@ -36,14 +37,11 @@ import { AppPermissionsContext } from '@/providers/AppPermissionsProvider';
  * - Se expande al pasar el mouse (o al recibir foco por teclado).
  * - Botón de fijar/desfijar arriba; si está fijado permanece
  *   expandido y persiste en localStorage.
- * - `menuItems` (src/config/menuConfig.js) sigue siendo la única
- *   fuente de navegación; no se hardcodean rutas ni se duplica el
- *   menú aquí.
+ * - `menuItems` (src/config/menuConfig.js) es la fuente principal
+ *   del menú interno y `externalApps` contiene las herramientas externas.
  *
- * El componente notifica su ancho "efectivo" (expandido/colapsado)
- * hacia arriba vía `onExpandedChange`, para que DashboardLayout
- * pueda sincronizar el offset del Header y así evitar que quede
- * superpuesto sobre el Sidebar.
+ * Las aplicaciones externas se abren en una pestaña nueva e incluyen
+ * el nombre visible y un indicador de salida para claridad del usuario.
  */
 
 const PIN_STORAGE_KEY = 'ceg-intranet:sidebar-pinned';
@@ -81,31 +79,97 @@ function NavIcon({ Icon, active, showChildDot }) {
   );
 }
 
+function AppLogo({ app, isDark }) {
+  if (app.key === 'sidser') {
+    return (
+      <Box
+        component="img"
+        src={isDark ? '/images/logos/logo_sider_white.png' : '/images/logos/logo_sidser_black.png'}
+        alt=""
+        sx={{ width: 32, height: 32, objectFit: 'contain' }}
+      />
+    );
+  }
+  if (app.key === 'glpi') {
+    return (
+      <Box
+        component="img"
+        src={isDark ? '/images/logos/logo-GLPI-250-white.png' : '/images/logos/logo-GLPI-250-black.png'}
+        alt=""
+        sx={{ width: 32, height: 32, objectFit: 'contain' }}
+      />
+    );
+
+  }
+
+  if (app.logo) {
+    return (
+      <Box
+        component="img"
+        src={app.logo}
+        alt=""
+        sx={{
+          width: 32,
+          height: 32,
+          objectFit: 'contain',
+        }}
+      />
+    );
+  }
+
+  return <SupportAgentRoundedIcon fontSize="small" />;
+}
+
 function SidebarContent({ pathname, expanded, onNavigate }) {
   const { canView, loading } = useContext(AppPermissionsContext);
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+
+  const openPortalBi = useCallback(async (event) => {
+    event?.preventDefault();
+
+    const portalWindow = window.open('about:blank', '_blank');
+    if (!portalWindow) return;
+
+    try {
+      const response = await fetch('/api/rrhh/incapacidades/sso-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ destination: 'portal' }),
+        cache: 'no-store',
+      });
+
+      const data = await response.json();
+      if (!response.ok || !data?.redirectUrl) {
+        throw new Error(data?.message || 'No se pudo iniciar sesión en el Portal BI');
+      }
+
+      portalWindow.location.replace(data.redirectUrl);
+      onNavigate?.();
+    } catch (error) {
+      portalWindow.close();
+      console.error('[Sidebar Portal BI]', error);
+    }
+  }, [onNavigate]);
 
   /**
    * Determina si un ítem (o alguno de sus hijos) debe mostrarse.
    * - Sin campo `permission` → siempre visible.
    * - Con `permission` → visible solo si canView(permission) es true.
-   * - Durante `loading` los ítems con permiso se ocultan para evitar
-   *   parpadeos (en frío, el caché ya está cargado al navegar).
    */
   const isItemVisible = (item) => {
     if (!item.permission) return true;
     if (loading) return false;
-    
-    // Si permission es un array, es visible si el usuario tiene al menos uno (OR)
+
     if (Array.isArray(item.permission)) {
-      return item.permission.some(perm => canView(perm));
+      return item.permission.some((permission) => canView(permission));
     }
-    
+
     return canView(item.permission);
   };
 
-
   const [openGroups, setOpenGroups] = useState(() => {
-    const initial = {};
+    const initial = { apps: true };
     menuItems.forEach((item) => {
       if (item.children && hasActiveChild(item, pathname)) {
         initial[item.key] = true;
@@ -114,8 +178,6 @@ function SidebarContent({ pathname, expanded, onNavigate }) {
     return initial;
   });
 
-  // Si la ruta cambia (navegación programática, deep link, etc.),
-  // aseguramos que el grupo dueño de la ruta activa quede abierto.
   useEffect(() => {
     menuItems.forEach((item) => {
       if (item.children && hasActiveChild(item, pathname)) {
@@ -250,6 +312,69 @@ function SidebarContent({ pathname, expanded, onNavigate }) {
             );
           })}
       </List>
+
+      <Divider sx={{ mx: expanded ? 2 : 1, my: 1.25 }} />
+
+      {expanded && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ px: 2.5, pb: 0.5, display: 'block', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}
+        >
+          Aplicaciones
+        </Typography>
+      )}
+
+      <List component="nav" disablePadding sx={{ px: 1 }}>
+        {externalApps.map((app) => {
+          const isPortalBi = app.key === 'portal-bi';
+          const appButton = (
+            <ListItemButton
+              component={isPortalBi ? 'button' : 'a'}
+              href={isPortalBi ? undefined : app.href}
+              target={isPortalBi ? undefined : '_blank'}
+              rel={isPortalBi ? undefined : 'noopener noreferrer'}
+              type={isPortalBi ? 'button' : undefined}
+              aria-label={`${app.label}, abrir en una pestaña nueva`}
+              onClick={isPortalBi ? openPortalBi : onNavigate}
+              sx={{
+                width: '100%',
+                justifyContent: expanded ? 'flex-start' : 'center',
+                px: expanded ? 1.5 : 1.5,
+                minHeight: 48,
+              }}
+            >
+              <ListItemIcon sx={{ minWidth: expanded ? 44 : 40, justifyContent: 'center', color: 'text.secondary' }}>
+                <AppLogo app={app} isDark={isDark} />
+              </ListItemIcon>
+              {expanded && (
+                <>
+                  <ListItemText
+                    primary={app.label}
+                    secondary={app.description}
+                    slotProps={{
+                      primary: { noWrap: true, sx: { fontSize: '0.875rem', fontWeight: 600 } },
+                      secondary: { noWrap: true, sx: { fontSize: '0.72rem' } },
+                    }}
+                    sx={{ ml: 0.5, mr: 1, minWidth: 0, flex: 1 }}
+                  />
+                  <OpenInNewRoundedIcon sx={{ ml: 'auto', pl: 0.5, fontSize: 16, color: 'text.disabled', flexShrink: 0 }} />
+                </>
+              )}
+            </ListItemButton>
+          );
+
+          return (
+            <Box key={app.key}>
+              {expanded ? appButton : (
+                <Tooltip title={`${app.label} — Abrir aplicación`} placement="right">
+                  {appButton}
+                </Tooltip>
+              )}
+            </Box>
+          );
+        })}
+      </List>
     </Box>
   );
 }
@@ -268,9 +393,7 @@ function BrandMark({ expanded, showTitle = true }) {
         minWidth: 0,
         flexGrow: expanded ? 1 : 0,
         cursor: 'pointer',
-        '&:hover': {
-          opacity: 0.9,
-        },
+        '&:hover': { opacity: 0.9 },
       }}
     >
       <Box

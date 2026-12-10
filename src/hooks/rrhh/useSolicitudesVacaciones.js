@@ -251,7 +251,7 @@ export function useSolicitudesVacaciones(funId, usuario) {
      * periodo vigente en Yeminus y luego llama a `modificar_pdf`.
      *
      * @param {object} datos - datos de la solicitud:
-     *   { nombre, idUsu, dias, fechaInicio, fechaFin, fechaReintegro, idPermiso }
+     *   { nombre, idUsu, dias, fechaInicio, fechaFin, fechaReintegro, idPermiso, adelantadas }
      */
     const generarPdf = useCallback(
         async (datos) => {
@@ -263,6 +263,7 @@ export function useSolicitudesVacaciones(funId, usuario) {
                 fechaFin,
                 fechaReintegro,
                 idPermiso,
+                adelantadas = false,
             } = datos || {};
 
             if (!idYemUsuario) {
@@ -290,6 +291,7 @@ export function useSolicitudesVacaciones(funId, usuario) {
                 idPermiso,
                 fechaIniYem,
                 fechaFinYem,
+                adelantadas: adelantadas ? '1' : '0',
             });
 
             descargarBlob(blob, `${idPermiso}.pdf`);

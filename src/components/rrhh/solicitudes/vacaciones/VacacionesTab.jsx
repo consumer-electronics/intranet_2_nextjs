@@ -211,6 +211,7 @@ export default function VacacionesTab({ funcionarioId, user }) {
     };
 
     const handleSolicitarSubmit = async (formData) => {
+        const adelantadas = formData.get('adelantadas') === '1';
         setEnviando(true);
         try {
             const response = await crearVacaciones(formData);
@@ -233,6 +234,7 @@ export default function VacacionesTab({ funcionarioId, user }) {
                             fechaFin: datoss.sp_fecha_fin,
                             fechaReintegro: datoss.sp_fecha_reintegro,
                             idPermiso: idPermiso,
+                            adelantadas,
                         });
                     } catch (pdfError) {
                         console.error('Error al generar PDF (no bloqueante):', pdfError);

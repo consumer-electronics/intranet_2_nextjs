@@ -82,7 +82,7 @@ export async function POST(request) {
 
         return NextResponse.json(
             { ok: false, message: text || 'No se pudo cambiar el estado.' },
-            { status: legacyResponse.ok ? 200 : legacyResponse.status }
+            { status: legacyResponse.ok ? 400 : legacyResponse.status }
         );
     } catch (error) {
         return NextResponse.json(

@@ -400,7 +400,7 @@ export default function VacacionesTab({ funcionarioId, user }) {
             {/* ── Notificaciones ── */}
             <Snackbar
                 open={snackbar.open}
-                autoHideDuration={3500}
+                autoHideDuration={snackbar.severity === 'error' ? 6000 : 3500}
                 onClose={closeSnackbar}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
             >

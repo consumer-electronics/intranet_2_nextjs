@@ -321,7 +321,7 @@ function SidebarContent({ pathname, expanded, onNavigate }) {
           color="text.secondary"
           sx={{ px: 2.5, pb: 0.5, display: 'block', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}
         >
-          Aplicaciones
+          Catálogo de Servicios
         </Typography>
       )}
 

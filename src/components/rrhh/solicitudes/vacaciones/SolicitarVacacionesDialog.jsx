@@ -266,6 +266,9 @@ export default function SolicitarVacacionesDialog({
         numDiasSolicitados > 0 &&
         numDiasSolicitados > diasDisponibles;
 
+    const anioActual = dayjs().year();
+    const anioSiguiente = anioActual + 1;
+
     return (
         <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="es">
             <Dialog
@@ -485,7 +488,7 @@ export default function SolicitarVacacionesDialog({
                                                 label={
                                                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                                                         <Typography variant="body2" color="text.primary" sx={{ lineHeight: 1.5 }}>
-                                                            De manera libre y voluntaria solicito a la empresa que me conceda, autorice y pague de forma anticipada días hábiles de vacaciones, correspondientes al periodo de servicios comprendido entre el 2026 y el 2027, el cual a la fecha no he completado.
+                                                            {`De manera libre y voluntaria solicito a la empresa que me conceda, autorice y pague de forma anticipada días hábiles de vacaciones, correspondientes al periodo de servicios comprendido entre el ${anioActual} y el ${anioSiguiente}, el cual a la fecha no he completado.`}
                                                         </Typography>
                                                         <Typography variant="body2" color="text.primary" sx={{ lineHeight: 1.5 }}>
                                                             Declaro que conozco y acepto que el disfrute anticipado se me concede a mi solicitud, y que si el contrato de trabajo termina por cualquier causa antes de completar el año de servicios que da derecho a estas vacaciones, autorizo la aplicación del descuento por el valor de vacaciones que suscribo respecto de los días disfrutados y no causados.

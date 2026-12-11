@@ -56,6 +56,14 @@ export async function POST(request) {
                 new Blob([buffer], { type: file.type || 'application/octet-stream' }),
                 file.name
             );
+        } else {
+            // El backend legacy accede directo a $_FILES['docPermission']['size'] sin validar isset().
+            // Un Blob vacío sin filename explícito hace que undici envíe filename="blob" con size 0,
+            // lo que puebla $_FILES['docPermission']['size'] = 0 en PHP y evita los Notice.
+            formData.set(
+                'docPermission',
+                new Blob([], { type: 'application/octet-stream' })
+            );
         }
 
         const legacyResponse = await fetch(LEGACY_ENDPOINT, {

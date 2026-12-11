@@ -16,7 +16,11 @@ async function handleResponse(response) {
         }
         throw new Error(message);
     }
-    return response.json();
+    const data = await response.json();
+    if (data?.ok === false) {
+        throw new Error(data?.message || 'Ocurrió un error al comunicarse con el servidor');
+    }
+    return data;
 }
 
 /**

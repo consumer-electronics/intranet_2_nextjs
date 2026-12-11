@@ -55,35 +55,68 @@ export async function POST(request) {
         });
 
         const text = (await legacyResponse.text()).trim();
+        const errorStatus = legacyResponse.ok ? 400 : legacyResponse.status;
 
-        // Respuestas de error en texto plano (mensajes de validación).
-        const erroresConocidos = [
-            'Fecha no valida',
-            'Dias no validos',
-            'Ya existe un permiso aprobado o en espera que se cruza con las fechas seleccionadas.',
-            'No tiene un jefe asignado para aprobar el permiso, por favor contacte a gestión humana.',
-            'El usuario no tiene un correo asignado, por favor contacte a gestión humana.',
-            'Su jefe no tiene correo asignado, por favor contacte a gestión humana.',
-            'Su usuario no está registrado en Yéminus',
-            'No se encontró un jefe asignado a su usuario en Yéminus',
-            'Su jefe no tiene un correo asignado en Yéminus',
-        ];
-
-        if (erroresConocidos.some((e) => text.includes(e))) {
+        if (!text) {
             return NextResponse.json(
-                { ok: false, message: text },
-                { status: legacyResponse.ok ? 200 : legacyResponse.status }
+                { ok: false, message: 'No se ha podido enviar el formulario.' },
+                { status: errorStatus }
             );
         }
 
-        // Intenta parsear el JSON de éxito (contiene sp_id del nuevo permiso).
+        // Intenta parsear la respuesta JSON del backend legacy:
+        // - Éxito: ID numérico (ej. "123" / 123) u objeto con sp_id.
+        // - Error con json_encode: string JSON (ej. "\"No se encontró un jefe...\"").
+        // - Error en texto plano: entra al catch y se devuelve el mensaje tal cual.
         try {
             const parsed = JSON.parse(text);
-            return NextResponse.json({ ok: true, data: parsed });
+
+            if (typeof parsed === 'string') {
+                const trimmedParsed = parsed.trim();
+                if (/^\d+$/.test(trimmedParsed) && Number(trimmedParsed) > 0) {
+                    return NextResponse.json({ ok: true, data: trimmedParsed });
+                }
+                return NextResponse.json(
+                    { ok: false, message: trimmedParsed || 'No se ha podido enviar el formulario.' },
+                    { status: errorStatus }
+                );
+            }
+
+            if (typeof parsed === 'number') {
+                if (parsed > 0) {
+                    return NextResponse.json({ ok: true, data: parsed });
+                }
+                return NextResponse.json(
+                    { ok: false, message: 'No se ha podido enviar el formulario.' },
+                    { status: errorStatus }
+                );
+            }
+
+            if (parsed && typeof parsed === 'object') {
+                if (parsed.ok === false || parsed.error || parsed.Error) {
+                    return NextResponse.json(
+                        {
+                            ok: false,
+                            message:
+                                parsed.message ||
+                                parsed.error ||
+                                parsed.Error ||
+                                'No se ha podido enviar el formulario.',
+                        },
+                        { status: errorStatus }
+                    );
+                }
+                return NextResponse.json({ ok: true, data: parsed });
+            }
+
+            return NextResponse.json(
+                { ok: false, message: 'No se ha podido enviar el formulario.' },
+                { status: errorStatus }
+            );
         } catch (_) {
             return NextResponse.json(
                 { ok: false, message: text || 'No se ha podido enviar el formulario.' },
-                { status: legacyResponse.ok ? 200 : legacyResponse.status }
+                { status: errorStatus }
             );
         }
     } catch (error) {

@@ -18,6 +18,10 @@ import Alert from '@mui/material/Alert';
 import Chip from '@mui/material/Chip';
 import Skeleton from '@mui/material/Skeleton';
 import Tooltip from '@mui/material/Tooltip';
+import Checkbox from '@mui/material/Checkbox';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormHelperText from '@mui/material/FormHelperText';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme, alpha } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
@@ -71,6 +75,7 @@ export default function SolicitarVacacionesDialog({
     const [fechaInicio, setFechaInicio] = useState(null);
     const [dias, setDias] = useState('');
     const [observaciones, setObservaciones] = useState('');
+    const [aceptaAdelanto, setAceptaAdelanto] = useState(false);
     const [errores, setErrores] = useState({});
 
     // Consolidado de vacaciones Yéminus (fallback si no se pasa precargado)
@@ -166,19 +171,23 @@ export default function SolicitarVacacionesDialog({
         }
     }, [funId, contrato]);
 
+    const resetForm = useCallback(() => {
+        setFechaInicio(null);
+        setDias('');
+        setObservaciones('');
+        setAceptaAdelanto(false);
+        setErrores({});
+    }, []);
+
     useEffect(() => {
         // Solo cargamos internamente si open=true y NO fue provisto desde el componente padre
         if (open && !isPropProvided) {
             cargarConsolidado();
         }
-    }, [open, isPropProvided, cargarConsolidado]);
-
-    const resetForm = () => {
-        setFechaInicio(null);
-        setDias('');
-        setObservaciones('');
-        setErrores({});
-    };
+        if (!open) {
+            resetForm();
+        }
+    }, [open, isPropProvided, cargarConsolidado, resetForm]);
 
     const handleClose = () => {
         if (submitting) return;
@@ -206,6 +215,10 @@ export default function SolicitarVacacionesDialog({
             nuevos.observaciones = 'La observación debe tener al menos 10 caracteres.';
         }
 
+        if (estaAdelantando && !aceptaAdelanto) {
+            nuevos.aceptaAdelanto = 'Debe confirmar la aceptación de vacaciones adelantadas para continuar.';
+        }
+
         setErrores(nuevos);
         return Object.keys(nuevos).length === 0;
     };
@@ -218,6 +231,7 @@ export default function SolicitarVacacionesDialog({
         formData.set('formInicioPermiso', dayjs(fechaInicio).format('YYYY-MM-DD'));
         formData.set('formInicioDias', String(Number(dias)));
         formData.set('observaciones', observaciones.trim());
+        formData.set('adelantadas', estaAdelantando ? '1' : '0');
         if (rol) formData.set('rol', rol);
 
         onSubmit(formData);
@@ -251,6 +265,9 @@ export default function SolicitarVacacionesDialog({
         diasDisponibles !== null &&
         numDiasSolicitados > 0 &&
         numDiasSolicitados > diasDisponibles;
+
+    const anioActual = dayjs().year();
+    const anioSiguiente = anioActual + 1;
 
     return (
         <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="es">
@@ -384,10 +401,20 @@ export default function SolicitarVacacionesDialog({
                                     type="number"
                                     value={dias}
                                     onChange={(event) => {
-                                        setDias(event.target.value);
+                                        const nextDias = event.target.value;
+                                        setDias(nextDias);
+                                        const nextNum = Number(nextDias);
+                                        const nextAdelantando =
+                                            diasDisponibles !== null &&
+                                            nextNum > 0 &&
+                                            nextNum > diasDisponibles;
+                                        if (!nextAdelantando) {
+                                            setAceptaAdelanto(false);
+                                        }
                                         setErrores((prev) => ({
                                             ...prev,
                                             dias: undefined,
+                                            ...(!nextAdelantando ? { aceptaAdelanto: undefined } : {}),
                                         }));
                                     }}
                                     fullWidth
@@ -402,23 +429,81 @@ export default function SolicitarVacacionesDialog({
                                 />
                             </Box>
 
-                            {/* Alerta si solicita más días de los disponibles */}
+                            {/* Alerta y confirmación obligatoria si solicita más días de los disponibles */}
                             {estaAdelantando && (
-                                <Alert
-                                    severity="info"
-                                    icon={<InfoOutlinedIcon fontSize="small" />}
-                                    sx={{
-                                        mt: 2,
-                                        py: 0.5,
-                                        px: 1.5,
-                                        fontSize: '0.8125rem',
-                                        alignItems: 'center',
-                                        '& .MuiAlert-message': { py: 0 },
-                                    }}
-                                >
-                                    Está solicitando <strong>{numDiasSolicitados} días</strong> ({diasDisponibles} disponibles).
-                                    Tenga en cuenta que estará <strong>adelantando vacaciones de un periodo próximo</strong>.
-                                </Alert>
+                                <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                                    <Alert
+                                        severity="info"
+                                        icon={<InfoOutlinedIcon fontSize="small" />}
+                                        sx={{
+                                            py: 0.5,
+                                            px: 1.5,
+                                            fontSize: '0.8125rem',
+                                            alignItems: 'center',
+                                            '& .MuiAlert-message': { py: 0 },
+                                        }}
+                                    >
+                                        Está solicitando <strong>{numDiasSolicitados} días</strong> ({diasDisponibles} disponibles).
+                                        Tenga en cuenta que estará <strong>adelantando vacaciones de un periodo próximo</strong>.
+                                    </Alert>
+
+                                    <Box
+                                        sx={{
+                                            p: 1.5,
+                                            border: 1,
+                                            borderColor: errores.aceptaAdelanto ? 'error.main' : 'warning.main',
+                                            borderRadius: 2,
+                                            bgcolor: (t) =>
+                                                alpha(
+                                                    errores.aceptaAdelanto
+                                                        ? t.palette.error.main
+                                                        : t.palette.warning.main,
+                                                    0.06
+                                                ),
+                                        }}
+                                    >
+                                        <FormControl
+                                            required
+                                            error={Boolean(errores.aceptaAdelanto)}
+                                            component="fieldset"
+                                            variant="standard"
+                                            sx={{ width: '100%' }}
+                                        >
+                                            <FormControlLabel
+                                                control={
+                                                    <Checkbox
+                                                        checked={aceptaAdelanto}
+                                                        onChange={(event) => {
+                                                            setAceptaAdelanto(event.target.checked);
+                                                            setErrores((prev) => ({
+                                                                ...prev,
+                                                                aceptaAdelanto: undefined,
+                                                            }));
+                                                        }}
+                                                        size="small"
+                                                        sx={{ mt: -0.5 }}
+                                                    />
+                                                }
+                                                sx={{ alignItems: 'flex-start', m: 0, gap: 1 }}
+                                                label={
+                                                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                                                        <Typography variant="body2" color="text.primary" sx={{ lineHeight: 1.5 }}>
+                                                            {`De manera libre y voluntaria solicito a la empresa que me conceda, autorice y pague de forma anticipada días hábiles de vacaciones, correspondientes al periodo de servicios comprendido entre el ${anioActual} y el ${anioSiguiente}, el cual a la fecha no he completado.`}
+                                                        </Typography>
+                                                        <Typography variant="body2" color="text.primary" sx={{ lineHeight: 1.5 }}>
+                                                            Declaro que conozco y acepto que el disfrute anticipado se me concede a mi solicitud, y que si el contrato de trabajo termina por cualquier causa antes de completar el año de servicios que da derecho a estas vacaciones, autorizo la aplicación del descuento por el valor de vacaciones que suscribo respecto de los días disfrutados y no causados.
+                                                        </Typography>
+                                                    </Box>
+                                                }
+                                            />
+                                            {errores.aceptaAdelanto && (
+                                                <FormHelperText sx={{ mt: 1, ml: 0 }}>
+                                                    {errores.aceptaAdelanto}
+                                                </FormHelperText>
+                                            )}
+                                        </FormControl>
+                                    </Box>
+                                </Box>
                             )}
                         </Box>
 
